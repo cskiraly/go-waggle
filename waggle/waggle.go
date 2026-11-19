@@ -347,6 +347,7 @@ type Topic struct {
 
 	w          *Waggle
 	wg         sync.WaitGroup
+	workerWg   sync.WaitGroup
 	ctx        context.Context
 	cancel     context.CancelFunc
 	subscribed atomic.Bool
@@ -567,8 +568,6 @@ func (t *Topic) cancelSendStreams() {
 }
 
 func (t *Topic) loop() {
-	var wg sync.WaitGroup
-
 	workerDone := make(chan struct{}, 1)
 
 	for {
@@ -577,7 +576,7 @@ func (t *Topic) loop() {
 			t.cancelReceiveStreams()
 			t.cancelSendStreams()
 			go func() {
-				wg.Wait()
+				t.workerWg.Wait()
 				workerDone <- struct{}{}
 			}()
 			t.drainTillComplete(workerDone)
@@ -586,10 +585,10 @@ func (t *Topic) loop() {
 			t.cancelReceiveStreams()
 			close(ch.Done)
 		case rs := <-t.receiveStreamsCh:
-			t.handleReceiveStreamLoop(rs, &wg)
+			t.handleReceiveStreamLoop(rs)
 
 		case ss := <-t.streamSenderCh:
-			t.handleStreamSender(ss, &wg)
+			t.handleStreamSender(ss)
 		case ss := <-t.senderComplete:
 			t.handleSenderComplete(ss)
 		case req := <-t.sendMessageReq:
@@ -649,7 +648,7 @@ func (t *Topic) handleSenderComplete(ss *streamSender) {
 	}
 }
 
-func (t *Topic) handleStreamSender(ss *streamSender, wg *sync.WaitGroup) {
+func (t *Topic) handleStreamSender(ss *streamSender) {
 	ssold, ok := t.streamSenders[ss.P]
 	if ok {
 		ssold.Cancel()
@@ -658,10 +657,10 @@ func (t *Topic) handleStreamSender(ss *streamSender, wg *sync.WaitGroup) {
 	ss.Ctx, ss.Cancel = context.WithCancel(t.ctx)
 	ss.free.Store(int32(t.sendQueueSize))
 	t.streamSenders[ss.P] = ss
-	wg.Go(ss.sendLoop)
+	t.workerWg.Go(ss.sendLoop)
 }
 
-func (t *Topic) handleReceiveStreamLoop(rs receiveStream, wg *sync.WaitGroup) {
+func (t *Topic) handleReceiveStreamLoop(rs receiveStream) {
 	if !t.subscribed.Load() {
 		rs.Stream.ResetWithError(conn.StreamErrorCodeUndecided)
 	} else {
@@ -670,7 +669,7 @@ func (t *Topic) handleReceiveStreamLoop(rs receiveStream, wg *sync.WaitGroup) {
 			ss.ResetWithError(conn.StreamErrorCodeUndecided)
 		}
 		t.receiveStreams[rs.P] = rs.Stream
-		wg.Go(func() { t.recvLoop(rs.P, rs.Stream) })
+		t.workerWg.Go(func() { t.recvLoop(rs.P, rs.Stream) })
 	}
 }
 
