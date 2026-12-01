@@ -19,7 +19,7 @@ func TestTopicStreams(t *testing.T) {
 		n1, n2 := tn.Nodes[0], tn.Nodes[1]
 		tp, err := n1.Waggle.NewTopic("topic1", 0, nil)
 		require.NoError(t, err)
-		tp.Subscribe()
+		require.NoError(t, tp.Subscribe())
 		defer tp.Close()
 
 		c1, err := n1.DialPeer(t.Context(), n2.P)

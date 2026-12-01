@@ -253,7 +253,7 @@ func (w *Waggle) subscribe(t *Topic) error {
 	defer w.mx.Unlock()
 
 	if _, ok := w.subscribedTopics[t.TopicID]; ok {
-		return errors.New("topic already subscribed")
+		return nil
 	}
 	ts, ok := w.topics[t.TopicID]
 	if !ok {
@@ -314,10 +314,6 @@ type unsubscribeRequest struct {
 	Done chan struct{}
 }
 
-type subscribeRequest struct {
-	Done chan struct{}
-}
-
 type peerDisconnected struct {
 	P    conn.PeerID
 	Conn conn.Conn
@@ -353,7 +349,6 @@ type Topic struct {
 	subscribed atomic.Bool
 
 	unsubscribeCh chan unsubscribeRequest
-	subscribeCh   chan subscribeRequest
 
 	peerDisconnectCh chan peerDisconnected
 
@@ -380,7 +375,6 @@ func newTopic(ctx context.Context, w *Waggle, topicID string, sendQueueSize int,
 		ctx:                 cctx,
 		cancel:              cancel,
 		unsubscribeCh:       make(chan unsubscribeRequest, 0),
-		subscribeCh:         make(chan subscribeRequest, 0),
 		peerDisconnectCh:    make(chan peerDisconnected, 1),
 		incomingMessages:    make(chan incomingMessage, 32),
 		receiveStreamsCh:    make(chan receiveStream, 16),
@@ -408,14 +402,15 @@ func (t *Topic) Close() {
 }
 
 // Subscribe subscribes to receiving messages from peers.
-func (t *Topic) Subscribe() {
-	if t.subscribed.Load() {
-		return
+func (t *Topic) Subscribe() error {
+	if !t.subscribed.CompareAndSwap(false, true) {
+		return nil
 	}
-	t.subscribed.Store(true)
-	t.w.subscribe(t)
-	// inform the loop here
-	return
+	if err := t.w.subscribe(t); err != nil {
+		t.subscribed.Store(false)
+		return err
+	}
+	return nil
 }
 
 func (t *Topic) Unsubscribe() {

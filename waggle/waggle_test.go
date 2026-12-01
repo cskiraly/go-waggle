@@ -17,7 +17,7 @@ func TestWaggleMessageSending(t *testing.T) {
 		n1, n2 := tn.Nodes[0], tn.Nodes[1]
 		tp1, err := n1.Waggle.NewTopic("topic1", 0, nil)
 		require.NoError(t, err)
-		tp1.Subscribe()
+		require.NoError(t, tp1.Subscribe())
 		defer tp1.Close()
 
 		tp2, err := n2.Waggle.NewTopic("topic1", 0, nil)
@@ -88,7 +88,7 @@ func TestWaggleMessageSendingMultiple(t *testing.T) {
 		for _, nn := range tn.Nodes[1:] {
 			tt, err := nn.Waggle.NewTopic(topic, 0, nil)
 			require.NoError(t, err)
-			tt.Subscribe()
+			require.NoError(t, tt.Subscribe())
 			defer tt.Close()
 			subscribers = append(subscribers, tt)
 			expectedPeers = append(expectedPeers, nn.P)

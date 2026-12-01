@@ -321,7 +321,7 @@ func runAttestationSim(t *testing.T, strategy attStrategy) {
 			require.NoError(t, err)
 			topics[i] = tp
 			if i < attMeshNodes {
-				tp.Subscribe()
+				require.NoError(t, tp.Subscribe())
 				attesters[i].topic = tp
 			}
 		}

@@ -135,7 +135,10 @@ func (wh *waggleHost) SubscribeToTopic(topicID string) error {
 	if err != nil {
 		return err
 	}
-	t.Subscribe()
+	if err := t.Subscribe(); err != nil {
+		t.Close()
+		return err
+	}
 	wh.topics[topicID] = t
 	go wh.readTopic(t)
 	return nil
