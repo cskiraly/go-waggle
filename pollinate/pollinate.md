@@ -36,7 +36,9 @@ object that it has to the requesting peer.
 ### Sending attestations
 - If the peer has requested any attestations with `requests` metadata, it queues up the attestations
   for delivery to the peer. 
-- To ensure pipelining, the node sends attestations in batches of 10.  
+- The node sends at most 2 attestations in one message. It keeps at most 2 messages in the waggle
+  send queue of a peer. Thus the node can drop a queued attestation if the peer gets it from a
+  different peer.
 - On receiving an attestation, if a node sees that none of its peers other than the sender have the 
   attestation, it forwards it to `D_FORWARD` peers without waiting for a request. 
 
@@ -102,7 +104,7 @@ A piece and the `objectID` together give one `SingleAttestation`.
 `SYNC_TICK` = 500ms
 `D_SYNC` = 1
 
-`REQUEST_TIMEOUT` = 300ms
+`REQUEST_TIMEOUT` = 500ms
 
 `D_FORWARD` = 1
 
